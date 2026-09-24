@@ -64,7 +64,7 @@ const MAX_PLAYERS = 12
 const MIN_GAMES = 1
 const MAX_GAMES = 16
 const MAX_HISTORY = 3
-const APP_VERSION = '10.10'
+const APP_VERSION = '10.12'
 const COMPATIBLE_GENERATION_VERSIONS = new Set([
   GENERATION_VERSION,
 ])
@@ -157,22 +157,6 @@ const loadSavedGameCount = () => {
   }
 }
 
-const loadSavedGames = (): Game[] => {
-  try {
-    const saved = localStorage.getItem(
-      CURRENT_GAMES_STORAGE_KEY
-    )
-
-    if (!saved) return []
-
-    const parsed = JSON.parse(saved)
-
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
 const loadSavedHistory = (): History[] => {
   try {
     const saved = localStorage.getItem(
@@ -204,16 +188,6 @@ const encodeBase64Url = (value: string) => {
     .replace(/\+/gu, '-')
     .replace(/\//gu, '_')
     .replace(/=+$/u, '')
-}
-
-const loadSavedGamesVersion = () => {
-  try {
-    return localStorage.getItem(
-      CURRENT_GAMES_VERSION_STORAGE_KEY
-    )
-  } catch {
-    return null
-  }
 }
 
 const hasThreeConsecutiveRests = (
@@ -342,6 +316,13 @@ const loadSharedData = (): ShareData | null => {
   try {
     const compactPrefix = '#r='
     const legacyPrefix = '#result='
+    const queryResult = new URLSearchParams(
+      window.location.search
+    ).get('r')
+
+    if (queryResult) {
+      return parseCompactShareData(queryResult)
+    }
 
     if (window.location.hash.startsWith(compactPrefix)) {
       return parseCompactShareData(
@@ -427,8 +408,7 @@ const [positions, setPositions] =
   const [games, setGames] =
     useState<Game[]>(
       () =>
-        sharedData?.games ??
-        loadSavedGames()
+        sharedData?.games ?? []
     )
 
   const [setupPlayerCount, setSetupPlayerCount] =
@@ -441,8 +421,7 @@ const [positions, setPositions] =
   const [resultVersion, setResultVersion] =
     useState<string | null>(
       () =>
-        sharedData?.generationVersion ??
-        loadSavedGamesVersion()
+        sharedData?.generationVersion ?? null
     )
 
   const [history, setHistory] =
@@ -559,32 +538,16 @@ useEffect(() => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        CURRENT_GAMES_STORAGE_KEY,
-        JSON.stringify(games)
+      localStorage.removeItem(
+        CURRENT_GAMES_STORAGE_KEY
+      )
+      localStorage.removeItem(
+        CURRENT_GAMES_VERSION_STORAGE_KEY
       )
     } catch {
-      // 保存できなくても続行
+      // 古い保存結果を削除できなくても続行
     }
-  }, [games])
-
-  useEffect(() => {
-    try {
-      if (games.length === 0 || !resultVersion) {
-        localStorage.removeItem(
-          CURRENT_GAMES_VERSION_STORAGE_KEY
-        )
-        return
-      }
-
-      localStorage.setItem(
-        CURRENT_GAMES_VERSION_STORAGE_KEY,
-        resultVersion
-      )
-    } catch {
-      // 保存できなくても続行
-    }
-  }, [games.length, resultVersion])
+  }, [])
 
   useEffect(() => {
     try {
@@ -1370,31 +1333,42 @@ const createShareUrl = () => {
     JSON.stringify(data)
   )
 
-  return (
+  const url = new URL(
     window.location.origin +
-    window.location.pathname +
-    '#r=' +
-    encoded
+    window.location.pathname
   )
+  url.searchParams.set('r', encoded)
+  url.searchParams.set('openExternalBrowser', '1')
+
+  return url.toString()
 }
 
 const shareResult = async () => {
   const url =
     createShareUrl()
+  const shareData = {
+    title: '🏀 試合メンバー',
+    url,
+  }
 
-  if (navigator.share) {
+  if (
+    navigator.share &&
+    (
+      !navigator.canShare ||
+      navigator.canShare(shareData)
+    )
+  ) {
     try {
-      await navigator.share({
-        title:
-          '🏀 試合メンバー',
-
-        url,
-      })
-    } catch {
-      // 共有をキャンセルした場合は何もしない
+      await navigator.share(shareData)
+      return
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        error.name === 'AbortError'
+      ) {
+        return
+      }
     }
-
-    return
   }
 
   try {
