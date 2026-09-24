@@ -64,7 +64,7 @@ const MAX_PLAYERS = 12
 const MIN_GAMES = 1
 const MAX_GAMES = 16
 const MAX_HISTORY = 3
-const APP_VERSION = '10.9'
+const APP_VERSION = '10.10'
 const COMPATIBLE_GENERATION_VERSIONS = new Set([
   GENERATION_VERSION,
 ])
@@ -421,6 +421,8 @@ const [positions, setPositions] =
             )
           : loadSavedGameCount()
     )
+  const [gameCountInput, setGameCountInput] =
+    useState<string>(() => String(gameCount))
 
   const [games, setGames] =
     useState<Game[]>(
@@ -881,15 +883,15 @@ useEffect(() => {
     ])
     setSetupPlayerCount(item.players.length)
 
-    setGameCount(
-      Math.min(
-        MAX_GAMES,
-        Math.max(
-          MIN_GAMES,
-          item.gameCount
-        )
+    const nextGameCount = Math.min(
+      MAX_GAMES,
+      Math.max(
+        MIN_GAMES,
+        item.gameCount
       )
     )
+    setGameCount(nextGameCount)
+    setGameCountInput(String(nextGameCount))
 
     setUsePositions(
       item.usePositions === true
@@ -1410,8 +1412,33 @@ const shareResult = async () => {
   }
 }
 
+  const parsedGameCount = Number(gameCountInput)
+  const gameCountInputInvalid =
+    gameCountInput.trim() === '' ||
+    !Number.isInteger(parsedGameCount) ||
+    parsedGameCount < MIN_GAMES ||
+    parsedGameCount > MAX_GAMES
+
+  const normalizeGameCountInput = () => {
+    if (gameCountInput.trim() === '') {
+      setGameCountInput(String(gameCount))
+      return
+    }
+
+    const nextGameCount = Math.min(
+      MAX_GAMES,
+      Math.max(
+        MIN_GAMES,
+        Math.trunc(parsedGameCount)
+      )
+    )
+    setGameCount(nextGameCount)
+    setGameCountInput(String(nextGameCount))
+  }
+
   const createGamesDisabled =
     isGenerating ||
+    gameCountInputInvalid ||
     players.length < MIN_PLAYERS ||
     players.length > MAX_PLAYERS ||
     (
@@ -1730,24 +1757,32 @@ const shareResult = async () => {
 
           <input
             type="number"
+            inputMode="numeric"
             min={MIN_GAMES}
             max={MAX_GAMES}
             value={
-              gameCount
+              gameCountInput
             }
-            onChange={(e) =>
-              setGameCount(
-                Math.min(
-                  MAX_GAMES,
-                  Math.max(
-                    MIN_GAMES,
-                    Number(
-                      e.target.value
-                    )
-                  )
-                )
-              )
-            }
+            onChange={(e) => {
+              const nextValue = e.target.value
+              setGameCountInput(nextValue)
+
+              const nextGameCount = Number(nextValue)
+              if (
+                nextValue !== '' &&
+                Number.isInteger(nextGameCount) &&
+                nextGameCount >= MIN_GAMES &&
+                nextGameCount <= MAX_GAMES
+              ) {
+                setGameCount(nextGameCount)
+              }
+            }}
+            onBlur={normalizeGameCountInput}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.currentTarget.blur()
+              }
+            }}
           />
 
         </label>
