@@ -64,7 +64,7 @@ const MAX_PLAYERS = 12
 const MIN_GAMES = 1
 const MAX_GAMES = 16
 const MAX_HISTORY = 3
-const APP_VERSION = '10.12'
+const APP_VERSION = '10.13'
 const COMPATIBLE_GENERATION_VERSIONS = new Set([
   GENERATION_VERSION,
 ])
@@ -1348,7 +1348,9 @@ const shareResult = async () => {
     createShareUrl()
   const shareData = {
     title: '🏀 試合メンバー',
-    url,
+    // iPhone版LINEでは長いURLをURL項目として渡すと
+    // 途中で切れることがあるため、完全な文字列として共有する。
+    text: url,
   }
 
   if (
