@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import './App.css'
+import { decodeSharedResult, encodeSharedResult } from './shareCodec'
 import {
   GENERATION_VERSION,
   generateGames,
@@ -177,19 +178,6 @@ const loadSavedHistory = (): History[] => {
   }
 }
 
-const encodeBase64Url = (value: string) => {
-  const bytes = new TextEncoder().encode(value)
-  const binary = Array.from(
-    bytes,
-    (byte) => String.fromCharCode(byte)
-  ).join('')
-
-  return btoa(binary)
-    .replace(/\+/gu, '-')
-    .replace(/\//gu, '_')
-    .replace(/=+$/u, '')
-}
-
 const hasThreeConsecutiveRests = (
   games: Game[],
   players: string[]
@@ -319,6 +307,9 @@ const loadSharedData = (): ShareData | null => {
     const queryResult = new URLSearchParams(
       window.location.search
     ).get('r')
+
+    const compactResult = new URLSearchParams(window.location.search).get('s')
+    if (compactResult) return decodeSharedResult(compactResult)
 
     if (queryResult) {
       return parseCompactShareData(queryResult)
@@ -1324,29 +1315,19 @@ const copyResult = async () => {
 }
 
 const createShareUrl = () => {
-  const playerIndexes = new Map(
-    players.map((player, index) => [player, index])
-  )
-  const data: CompactShareData = {
-    v: 1,
-    p: players,
-    g: games.map((game) =>
-      game.players.map((player) => playerIndexes.get(player) ?? -1)
-    ),
-    u: usePositions,
-    o: players.map((player) => positions[player] || '-').join(''),
-    a: resultVersion || undefined,
-  }
-
-  const encoded = encodeBase64Url(
-    JSON.stringify(data)
-  )
+  const encoded = encodeSharedResult({
+    players,
+    games,
+    usePositions,
+    positions,
+    generationVersion: resultVersion || undefined,
+  })
 
   const url = new URL(
     window.location.origin +
     window.location.pathname
   )
-  url.searchParams.set('r', encoded)
+  url.searchParams.set('s', encoded)
   url.searchParams.set('openExternalBrowser', '1')
 
   return url.toString()
