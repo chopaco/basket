@@ -417,6 +417,8 @@ const [positions, setPositions] =
         ? players.length
         : 8
     )
+  const [setupPlayerCountInput, setSetupPlayerCountInput] =
+    useState(() => String(setupPlayerCount))
 
   const [resultVersion, setResultVersion] =
     useState<string | null>(
@@ -577,9 +579,15 @@ useEffect(() => {
   )
 
   const setupPlayers = () => {
+    const enteredCount = Number(setupPlayerCountInput)
+    const count = setupPlayerCountInput.trim() !== '' && Number.isFinite(enteredCount)
+      ? Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.trunc(enteredCount)))
+      : setupPlayerCount
+    setSetupPlayerCount(count)
+    setSetupPlayerCountInput(String(count))
     const nextPlayers = placeholderNames.slice(
       0,
-      setupPlayerCount
+      count
     )
 
     setPlayers(nextPlayers)
@@ -845,6 +853,7 @@ useEffect(() => {
       ...item.players,
     ])
     setSetupPlayerCount(item.players.length)
+    setSetupPlayerCountInput(String(item.players.length))
 
     const nextGameCount = Math.min(
       MAX_GAMES,
@@ -1499,18 +1508,23 @@ const shareResult = async () => {
               type="number"
               min={MIN_PLAYERS}
               max={MAX_PLAYERS}
-              value={setupPlayerCount}
-              onChange={(event) =>
-                setSetupPlayerCount(
-                  Math.min(
-                    MAX_PLAYERS,
-                    Math.max(
-                      MIN_PLAYERS,
-                      Number(event.target.value) || MIN_PLAYERS
-                    )
-                  )
-                )
-              }
+              value={setupPlayerCountInput}
+              onChange={(event) => {
+                const value = event.target.value
+                setSetupPlayerCountInput(value)
+                const count = Number(value)
+                if (value !== '' && Number.isInteger(count) && count >= MIN_PLAYERS && count <= MAX_PLAYERS) {
+                  setSetupPlayerCount(count)
+                }
+              }}
+              onBlur={() => {
+                const count = Number(setupPlayerCountInput)
+                const normalized = setupPlayerCountInput.trim() !== '' && Number.isFinite(count)
+                  ? Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.trunc(count)))
+                  : setupPlayerCount
+                setSetupPlayerCount(normalized)
+                setSetupPlayerCountInput(String(normalized))
+              }}
             />
             <button
               type="button"
