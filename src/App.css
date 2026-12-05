@@ -1254,7 +1254,8 @@ h2 {
   margin-bottom: 16px;
 }
 
-.share-buttons button {
+.share-buttons button,
+.image-save-button {
   padding: 9px 14px;
 
   border: none;
@@ -1262,6 +1263,34 @@ h2 {
 
   font-weight: 600;
   cursor: pointer;
+}
+
+.image-save-button {
+  display: inline-block;
+  text-decoration: none;
+  background: #e9ecef;
+  color: #333;
+}
+
+.image-button {
+  background: #e6f1e8;
+  color: #245b36;
+}
+
+.image-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #e0e3e6;
+}
+
+.image-preview p {
+  font-size: 14px;
+}
+
+.image-error {
+  color: #a32222;
+  text-align: center;
 }
 
 .share-button {
@@ -1319,7 +1348,8 @@ h2 {
     gap: 6px;
   }
 
-  .share-buttons button {
+  .share-buttons button,
+  .image-save-button {
     padding: 8px 11px;
     font-size: 13px;
   }

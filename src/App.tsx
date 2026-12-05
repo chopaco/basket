@@ -7,6 +7,7 @@ import {
 } from 'react'
 import './App.css'
 import { decodeSharedResult, encodeSharedResult } from './shareCodec'
+import { createResultImage } from './resultImage'
 import {
   GENERATION_VERSION,
   generateGames,
@@ -401,6 +402,17 @@ const [positions, setPositions] =
       () =>
         sharedData?.games ?? []
     )
+
+  const [resultImage, setResultImage] = useState<{ url: string; file: File } | null>(null)
+  const imagePreviewRef = useRef<HTMLElement | null>(null)
+  const [imageError, setImageError] = useState('')
+  const [isCreatingImage, setIsCreatingImage] = useState(false)
+
+  useEffect(() => {
+    if (!resultImage) return
+    imagePreviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return () => URL.revokeObjectURL(resultImage.url)
+  }, [resultImage])
 
   const [setupPlayerCount, setSetupPlayerCount] =
     useState(() =>
@@ -1314,6 +1326,35 @@ const copyResult = async () => {
   }
 }
 
+const prepareResultImage = async () => {
+  setImageError('')
+  setIsCreatingImage(true)
+  try {
+    const blob = await createResultImage(games)
+    const file = new File([blob], '試合メンバー.png', { type: 'image/png' })
+    setResultImage({ url: URL.createObjectURL(blob), file })
+  } catch (error) {
+    setImageError(error instanceof Error ? error.message : '画像を作成できませんでした')
+  } finally {
+    setIsCreatingImage(false)
+  }
+}
+
+const shareResultImage = async () => {
+  if (!resultImage) return
+  const data = { files: [resultImage.file] }
+  if (!navigator.share || !navigator.canShare?.(data)) {
+    setImageError('このブラウザでは直接共有できません。「画像を保存」するか、画像を長押しして保存してください。')
+    return
+  }
+  try {
+    await navigator.share(data)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return
+    setImageError('共有できませんでした。「画像を保存」するか、画像を長押しして保存してください。')
+  }
+}
+
 const createShareUrl = () => {
   const encoded = encodeSharedResult({
     players,
@@ -1915,6 +1956,22 @@ const shareResult = async () => {
             </p>
           )}
 
+          {resultImage && (
+            <section ref={imagePreviewRef} className="card image-preview" aria-label="共有画像のプレビュー">
+              <h2>共有画像のプレビュー</h2>
+              <p>画像を確認して、共有または保存できます。</p>
+              <div className="share-buttons">
+                <button className="share-button" onClick={shareResultImage}>画像を共有</button>
+                <a className="image-save-button" href={resultImage.url} download="試合メンバー.png">画像を保存</a>
+                <button className="copy-button" onClick={() => { setResultImage(null); setImageError('') }}>閉じる</button>
+              </div>
+              <p>保存できない場合は、画像を長押ししてください。</p>
+              <img src={resultImage.url} alt="試合ごとのメンバーを表示した共有画像" />
+            </section>
+          )}
+
+          {imageError && <p className="image-error" role="alert">{imageError}</p>}
+
           <section className="card">
 
             <h2>
@@ -1934,6 +1991,9 @@ const shareResult = async () => {
                 onClick={copyResult}
               >
                 📋 結果をコピー
+              </button>
+              <button className="image-button" onClick={prepareResultImage} disabled={isCreatingImage}>
+                {isCreatingImage ? '画像を作成中…' : '🖼️ 画像を作成'}
               </button>
             </div>
 
@@ -2214,6 +2274,10 @@ const shareResult = async () => {
     onClick={copyResult}
   >
     📋 結果をコピー
+  </button>
+
+  <button className="image-button" onClick={prepareResultImage} disabled={isCreatingImage}>
+    {isCreatingImage ? '画像を作成中…' : '🖼️ 画像を作成'}
   </button>
 
 </div>
