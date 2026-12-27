@@ -1,5 +1,15 @@
 type ImageGame = { gameNumber: number; players: string[] }
 
+// An encoding can finish after its source lineup has been changed or closed.
+export function createResultImageRequestGuard() {
+  let generation = 0
+  return {
+    start: () => ++generation,
+    invalidate: () => { generation++ },
+    isCurrent: (request: number) => request === generation,
+  }
+}
+
 // Keep each name together where possible, but split very long names safely.
 export function wrapNames(names: string[], maxWidth: number, measure: (text: string) => number): string[] {
   const lines: string[] = []

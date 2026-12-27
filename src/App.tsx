@@ -7,7 +7,7 @@ import {
 } from 'react'
 import './App.css'
 import { decodeSharedResult, encodeSharedResult } from './shareCodec'
-import { createResultImage } from './resultImage'
+import { createResultImage, createResultImageRequestGuard } from './resultImage'
 import {
   GENERATION_VERSION,
   generateGames,
@@ -66,7 +66,7 @@ const MAX_PLAYERS = 12
 const MIN_GAMES = 1
 const MAX_GAMES = 16
 const MAX_HISTORY = 3
-const APP_VERSION = '10.13'
+const APP_VERSION = '10.14'
 const COMPATIBLE_GENERATION_VERSIONS = new Set([
   GENERATION_VERSION,
 ])
@@ -397,7 +397,7 @@ const [positions, setPositions] =
   const [gameCountInput, setGameCountInput] =
     useState<string>(() => String(gameCount))
 
-  const [games, setGames] =
+  const [games, setGamesState] =
     useState<Game[]>(
       () =>
         sharedData?.games ?? []
@@ -407,6 +407,20 @@ const [positions, setPositions] =
   const imagePreviewRef = useRef<HTMLElement | null>(null)
   const [imageError, setImageError] = useState('')
   const [isCreatingImage, setIsCreatingImage] = useState(false)
+  const [imageRequestGuard] = useState(createResultImageRequestGuard)
+
+  const clearResultImage = () => {
+    imageRequestGuard.invalidate()
+    setResultImage(null)
+    setImageError('')
+    setIsCreatingImage(false)
+  }
+
+  // Every lineup change invalidates the PNG and any in-flight encoding.
+  const setGames: typeof setGamesState = (nextGames) => {
+    clearResultImage()
+    setGamesState(nextGames)
+  }
 
   useEffect(() => {
     if (!resultImage) return
@@ -1327,16 +1341,22 @@ const copyResult = async () => {
 }
 
 const prepareResultImage = async () => {
+  const request = imageRequestGuard.start()
   setImageError('')
   setIsCreatingImage(true)
   try {
     const blob = await createResultImage(games)
+    if (!imageRequestGuard.isCurrent(request)) return
     const file = new File([blob], '試合メンバー.png', { type: 'image/png' })
     setResultImage({ url: URL.createObjectURL(blob), file })
   } catch (error) {
-    setImageError(error instanceof Error ? error.message : '画像を作成できませんでした')
+    if (imageRequestGuard.isCurrent(request)) {
+      setImageError(error instanceof Error ? error.message : '画像を作成できませんでした')
+    }
   } finally {
-    setIsCreatingImage(false)
+    if (imageRequestGuard.isCurrent(request)) {
+      setIsCreatingImage(false)
+    }
   }
 }
 
@@ -1963,7 +1983,7 @@ const shareResult = async () => {
               <div className="share-buttons">
                 <button className="share-button" onClick={shareResultImage}>画像を共有</button>
                 <a className="image-save-button" href={resultImage.url} download="試合メンバー.png">画像を保存</a>
-                <button className="copy-button" onClick={() => { setResultImage(null); setImageError('') }}>閉じる</button>
+                <button className="copy-button" onClick={clearResultImage}>閉じる</button>
               </div>
               <p>保存できない場合は、画像を長押ししてください。</p>
               <img src={resultImage.url} alt="試合ごとのメンバーを表示した共有画像" />
